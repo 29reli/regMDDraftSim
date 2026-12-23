@@ -6,7 +6,7 @@ KM=sum(m*Mx for m,Mx in zip(b3[-3:],MU))/4; kbar=4*(KM@fw); KS=KM-(kbar[:,None]-
 MC,_=bl('c'); newmd=np.array([n not in MC and not n.startswith('Tauros-Paldea') for n in names])
 # popularity: M-C drafts where available; for M-D newcomers use shrunken M-D draft-league frequency
 exp=np.polyval(np.polyfit(cost,fm,3),cost); pmd=np.clip((fm-exp)/np.maximum(exp,.02),-1,1.5)*.12; popu=np.where(newmd,pmd,pop)
-W=dict(price=.012,pop=.25,kbar=.07,wr=.15,ks=.47,team=.28)
+W=dict(price=.012,pop=.25,kbar=.07,wr=0.,ks=.47,team=.28)
 wrs=np.where(nT>=60,wr,0.); T=W['price']*(cost-8)+W['pop']*popu+W['kbar']*(kbar-kbar.mean())+W['wr']*wrs
 K=KS*W['ks']; q=np.abs(K).max()/127; Ki=np.round(K/q).astype(np.int8); TW=tb*W['team']
 TW=dict(zip(FN,[float(round(x,4)) for x in TW]))

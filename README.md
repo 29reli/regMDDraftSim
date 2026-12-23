@@ -10,7 +10,7 @@ It is a static site with no build step.
 1. Open League setup. Choose 3 to 14 coaches, your seat, names and points. Coaches can be renamed any time on the Rosters tab.
 2. Enter each coach's pick as it happens: type part of a name and press Enter.
 3. Round 1 is always a Mega: Froslass, Gengar, Staraptor, Charizard Y, Dragonite, in that order, then the other Megas by projected wins.
-4. After that, the left panel ranks picks purely by simulated results. Between turns it plans ahead and shows how likely each target is to reach you.
+4. After that, the left panel ranks picks purely by simulated results. For the leading options it searches for the best plan for every pick you have left and shows that plan. Between turns it plans ahead and shows how likely each target is to reach you.
 5. After the draft, Weekly prep shows which 6 to register against each opponent.
 
 Picks are saved in your browser. "Copy draft link" makes a link that restores the draft anywhere.
@@ -18,7 +18,7 @@ Use "Edit point values" on the board to move Pokémon between prices.
 
 ## How it works
 - `model.json`: a rating for all 365 board entries, a 365 x 365 matchup table and team-synergy weights.
-- `engine.js`: evaluates rosters, models the other coaches and tests each candidate by finishing the draft many times.
+- `engine.js`: evaluates rosters, models the other coaches, tests each candidate by finishing the draft many times, and searches for the best full plan.
 - `worker.js`, `app.js`, `app.css`, `index.html`: the interface.
 - `sim/`: the battle simulator that produced the matchup table. It runs on Pokémon Showdown's engine, and both sides build sets for the opponent from full legal movepools.
 - `sim/gate_*.js`: checks for damage estimates, illegal choices and special interactions.
@@ -38,13 +38,13 @@ The simulated coaches copy real ones. `research/draft_behaviour.py` and `calib_d
 | Round-1 picks, Reg M-B leagues (correlation) | 0.19 | 0.82 |
 | Ownership among the 336 coaches, 10+ points (correlation) | 0.51 | 0.83 |
 
-No public Reg M-D draft with pick order was found, so Pokémon new to M-D are assumed to go about when others at their price do, adjusted for tournament usage.
+No public Reg M-D draft with pick order was found, so Pokémon new to M-D are assumed to go about when others at their price do, adjusted for tournament usage. Tournament win rates are not used in the ratings: they added nothing reliable to predicting real draft-league results.
 
 ## Notes
 - The league sheet lists Meganium twice, at 12 and 1. The 12-point entry is Mega Meganium.
 - Percentages assume equally skilled players. Treat gaps under about 1 point as a tie.
 
 ## Credits
-Pokémon data and battle engine: [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) (MIT). Draft data: public Showdown replays and Smogon's VGC Draft IV and Reg M-B Draft Kickoff sheets. Community prices: Drafteon. Tournament records: Pikalytics. Font: Barlow (SIL Open Font License). Sprites load from Pokémon Showdown.
+Pokémon data and battle engine: [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) (MIT). Draft data: public Showdown replays and Smogon's VGC Draft IV and Reg M-B Draft Kickoff sheets. Community prices: Drafteon. Tournament records: Pikalytics. Sprites load from Pokémon Showdown.
 
 Unofficial fan project, not affiliated with Nintendo, The Pokémon Company, Smogon or Pokémon Showdown.

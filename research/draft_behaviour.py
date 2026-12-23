@@ -6,7 +6,8 @@
 import json,sys,numpy as np
 from board_mc import load
 M=json.load(open('app/model.json')); E=M['entries']; N=len(E); n=[e['n'] for e in E]; ix={a:i for i,a in enumerate(n)}
-p=np.array([e['p'] for e in E],float); nw=np.array([bool(e['nw']) for e in E]); o=~nw; A=json.load(open('drafts_mc.json')); B=json.load(open('drafts_mb.json')); own=np.array(json.load(open('owners_replays.json')))*336
+# nw: new in M-D, or not on those leagues' boards
+p=np.array([e['p'] for e in E],float); nw=np.array([bool(e['nw'] or e.get('nl')) for e in E]); o=~nw; A=json.load(open('drafts_mc.json')); B=json.load(open('drafts_mb.json')); own=np.array(json.load(open('owners_replays.json')))*336
 MB,_=load('b'); lb=np.array([a in MB or a.startswith('Tauros-Paldea') for a in n]); mode=sys.argv[2] if len(sys.argv)>2 else ''; LA,wB,useC=20,.5,True
 if mode=='half': q=np.random.default_rng(int(sys.argv[3])).permutation(160); json.dump([A[i] for i in q[80:]],open(sys.argv[1]+'.test','w')); A=[A[i] for i in q[:80]]; LA=10; useC=False
 if mode=='no-mb': wB=0.; useC=False
@@ -27,4 +28,4 @@ pop=np.array([e['pop'] for e in E]); pop=np.where(nw,np.polyfit(rx[s],pop[s],1)[
 c=cA+wB*cB; base=np.array([(ker(q,.8)[:,None]*c[o]).sum(0) for q in p]); base/=base.sum(1,keepdims=True); share=(c+3*base)/(c.sum(1,keepdims=True)+3)
 bp=np.array([(ker(max(q,1),.8)[:,None]*c[o]).sum(0)/ker(max(q,1),.8).sum()/LA for q in range(26)])
 json.dump(dict(rate=rate.tolist(),share=share.tolist(),byprice=np.maximum(bp,1e-4).tolist(),pop=pop.tolist()),open(sys.argv[1],'w'))
-if not mode: print('usage moves demand by %.2f'%beta,'| owners of newcomers',int(own[nw].sum()),'expected at usual rates',int((kp*usual)[nw].sum())); [print(a.ljust(16),int(p[ix[a]]),'M-C %.2f M-B %.2f replays %.2f -> %.2f'%(rA[ix[a]],rB[ix[a]],rC[ix[a]],rate[ix[a]])) for a in ('Salamence-Mega','Sableye','Milotic','Tyranitar','Gholdengo','Pawmot','Heatran','Regidrago')]
+if not mode: print('usage moves demand by %.2f'%beta,'| owners of newcomers',int(own[nw].sum()),'expected at usual rates',int((kp*usual)[nw].sum())); [print(a.ljust(16),int(p[ix[a]]),'M-C %.2f M-B %.2f replays %.2f -> %.2f'%(rA[ix[a]],rB[ix[a]],rC[ix[a]],rate[ix[a]])) for a in ('Salamence-Mega','Sableye','Basculegion-Female','Milotic','Tyranitar','Gholdengo','Pawmot','Heatran','Regidrago')]

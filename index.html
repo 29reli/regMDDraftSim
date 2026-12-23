@@ -3,40 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Reg M-D draft room</title>
+<title>Reg M-D Draft Calculator</title>
 <meta name="description" content="Live pick recommendations for a Pokémon Champions Regulation M-D draft league.">
-<link rel="stylesheet" href="app.css?v=20261223h">
+<link rel="stylesheet" href="app.css?v=20261223k">
 </head>
 <body>
-<header class="top">
-  <div class="brand"><strong>Reg M-D draft room</strong><span id="leagueLine"></span></div>
-  <nav class="actions">
-    <button type="button" class="ghost" id="btnUndo">Undo</button>
-    <button type="button" class="ghost" id="btnShare">Copy draft link</button>
-    <button type="button" class="ghost" id="btnSetup">League setup</button>
-  </nav>
+<header>
+  <h1>Reg M-D Draft Calculator</h1>
+  <div class="nav" role="tablist" aria-label="Sections">
+    <button role="tab" id="tab-board" aria-controls="view-board" aria-selected="true">Point Board</button><button role="tab" id="tab-teams" aria-controls="view-teams" aria-selected="false">Rosters</button><button role="tab" id="tab-prep" aria-controls="view-prep" aria-selected="false">Weekly Prep</button>
+  </div>
+  <div class="tools"><button type="button" class="btn" id="btnSetup">League setup</button> <button type="button" class="btn" id="btnUndo">Undo</button> <button type="button" class="btn" id="btnShare">Copy draft link</button></div>
 </header>
-<div id="timeline" class="timeline" aria-label="Pick order"></div>
-<main class="room">
-  <aside class="desk" id="desk">
-    <section id="clock" class="clock" aria-live="polite"></section>
-    <section id="advice" class="advice"></section>
-  </aside>
-  <section class="stage">
-    <div class="tabs" role="tablist">
-      <button role="tab" id="tab-board" aria-controls="view-board" aria-selected="true">Point board</button>
-      <button role="tab" id="tab-teams" aria-controls="view-teams" aria-selected="false">Rosters</button>
-      <button role="tab" id="tab-prep" aria-controls="view-prep" aria-selected="false">Weekly prep</button>
-    </div>
-    <div id="view-board" role="tabpanel" aria-labelledby="tab-board"></div>
-    <div id="view-teams" role="tabpanel" aria-labelledby="tab-teams" hidden></div>
-    <div id="view-prep" role="tabpanel" aria-labelledby="tab-prep" hidden></div>
-  </section>
-</main>
+<div class="wrapper">
+  <p id="leagueLine"></p>
+  <div id="timeline" class="timeline" aria-label="Pick order"></div>
+  <main class="room">
+    <aside class="desk" id="desk">
+      <fieldset id="clock" class="clock" aria-live="polite"></fieldset>
+      <div id="advice"></div>
+    </aside>
+    <section class="stage">
+      <div id="view-board" role="tabpanel" aria-labelledby="tab-board"></div>
+      <div id="view-teams" role="tabpanel" aria-labelledby="tab-teams" hidden></div>
+      <div id="view-prep" role="tabpanel" aria-labelledby="tab-prep" hidden></div>
+    </section>
+  </main>
+</div>
 <dialog id="setup"></dialog>
 <dialog id="card"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="engine.js?v=20261223h"></script>
-<script src="app.js?v=20261223h"></script>
+<script src="engine.js?v=20261223k"></script>
+<script src="app.js?v=20261223k"></script>
 </body>
 </html>
