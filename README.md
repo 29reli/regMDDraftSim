@@ -45,6 +45,6 @@ No public Reg M-D draft with pick order was found, so Pokémon new to M-D are as
 - Percentages assume equally skilled players. Treat gaps under about 1 point as a tie.
 
 ## Credits
-Pokémon data and battle engine: [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) (MIT). Draft data: public Showdown replays and Smogon's VGC Draft IV and Reg M-B Draft Kickoff sheets. Community prices: Drafteon. Tournament records: Pikalytics. Page style after the [Pokémon Showdown damage calculator](https://github.com/smogon/damage-calc) (MIT). Sprites load from Pokémon Showdown.
+Pokémon data and battle engine: [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) (MIT). Draft data: public Showdown replays and Smogon's VGC Draft IV and Reg M-B Draft Kickoff sheets. Community prices: Drafteon. Tournament records: Pikalytics. Font: Barlow (SIL Open Font License). Sprites load from Pokémon Showdown.
 
 Unofficial fan project, not affiliated with Nintendo, The Pokémon Company, Smogon or Pokémon Showdown.
