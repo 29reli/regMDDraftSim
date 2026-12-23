@@ -80,8 +80,19 @@ function create(model, opts) {
   function synGain(R, i) { let v = 0, fo = 0, sc = 0, rd = 0, it = 0, mg = 0; const n = R.length, tm = tmask[i]; for (let k = 0; k < n; k++) { const j = R[k]; if (num[j] === num[i]) return -.5; const f = fl[j]; if (f & bit.fo) fo = 1; if (f & (bit.tw | bit.trm)) sc = 1; if (f & bit.redir) rd = 1; if (f & bit.intim) it = 1; mg += mega[j]; if (wu[i] && (wu[i] & wea[j])) v += w['weather+abuser'] * .8; if (wu[j] && (wu[j] & wea[i])) v += w['weather+abuser'] * .8; if (wea[i] && wea[j] && wea[i] !== wea[j]) v -= .02; if ((i === iD && j === iT) || (i === iT && j === iD)) v += w.commander; if ((terr[j] & 4) && (fl[i] & bit.ef)) v += w['psyterrain+EF']; if ((terr[i] & 4) && (f & bit.ef)) v += w['psyterrain+EF']; v += .35 * w.typeoverlap * pc(tm & tmask[j]); }
     const f = fl[i]; if (!fo && (f & bit.fo)) v += .02; if (!sc && (f & (bit.tw | bit.trm))) v += .03; if (!rd && (f & bit.redir)) v += .03; if (!it && (f & bit.intim)) v += .02; if (mega[i]) v += mg === 0 ? .06 : mg === 1 ? .0 : mg === 2 ? -.07 : -.2; else if (n >= 6 && mg === 0) v -= .02; return v; }
   function matchGain(S, t, i) { if (t === S.me) return S.mw > 0 ? 4 * S.mg[i] * Q / S.mw * Math.min(1, S.mw / 6) : 0; let s = 0, m = 0; const r = i * N; for (let o = 0; o < S.n; o++) if (o !== t) { const R = S.rost[o]; for (let k = 0; k < R.length; k++) { const c = 1 / (1 + k * .25); s += KS[r + R[k]] * c; m += c; } } return m > 0 ? 4 * s * Q / m * Math.min(1, m / 6) : 0; }
+  // Simulated coaches follow real drafts: AD.w[i][k] = how readily entry i is taken as a coach's (k+1)th pick, AD.b = the same by price alone
+  const AD = model.ad, ADW = new Float64Array(N * 10), RM = [18.59, 17.31, 15.95, 14.41, 12.48, 10.03, 7.19, 5.68, 4.92, 4.13], RV = [1.49, 3.5, 5.29, 7.17, 10.61, 13.51, 10.88, 10.78, 9.2, 10.01], MF = [[1, 2.2, 3, 3], [1, .28, 1, 1], [1, .1, .22, .22], [1, .03, .03, .03]];
+  if (AD) for (let i = 0; i < N; i++) { const p0 = E[i].p, p1 = price[i]; for (let k = 0; k < 10; k++) { let x = AD.w[i][k]; if (p1 !== p0) { const f = (p) => AD.b[Math.max(1, Math.min(25, Math.round(p)))][k] + 1; x = Math.max(x, AD.b[Math.round(p0)][k]) * f(p1) / f(p0); } ADW[i * 10 + k] = x * 1e-4 + 1e-6; } }
+  function oppPick(S, t, rng) {
+    const R = S.rost[t], k = R.length, left = S.left[t], res = reserve(S, t), cap = left - res; if (k >= S.minP && (left < 1 || rng() < OPP.stop)) return -1;
+    const q = Math.min(k, 9), g = S.ag[t]; let m = 0, v = 0; const end = Math.max(q + 1, Math.min(10, S.minP)); for (let j = q; j < end; j++) { m += RM[j]; v += RV[j]; }
+    const lam = Math.max(-.6, Math.min(.8, (m - left) / v)) * OPP.tilt, mf = MF[Math.min(3, g[5])][Math.min(3, k)]; let c = 0, tot = 0, last = -1;
+    for (let x = 0; x < N; x++) { const i = byP[x], p = price[i]; if (p > cap) break; if (S.taken[i]) continue; let u = ADW[i * 10 + q] * Math.exp(-lam * (p - RM[q]) + OPP.kS * synFast(g, R, i)); if (mega[i]) u *= OPP.oneMega && g[5] ? 0 : mf; util[c] = u; cid[c++] = i; tot += u; }
+    if (!c) return -1; let r = rng() * tot; for (let x = 0; x < c; x++) { last = cid[x]; r -= util[x]; if (r <= 0) return last; } return last;
+  }
   // one pick for a simulated coach
   function autoPick(S, t, rng, pol) {
+    if (!pol.shape && AD && !pol.old) return oppPick(S, t, rng);
     const k = S.rost[t].length; const res = reserve(S, t); if (k >= S.minP) { // optional 10th/11th pick: take something useful if affordable
       if (S.left[t] < 1 || (pol.stop && rng() < pol.stop)) return -1; }
     const slots = S.maxP - k, left = S.left[t]; let tgt, sd; const cheap = Math.max(1, S.minP - k - 1);
@@ -93,7 +104,7 @@ function create(model, opts) {
     if (pol.temp <= 0) { let b = 0; for (let x = 1; x < c; x++) if (util[x] > util[b]) b = x; return cid[b]; }
     let tot = 0; const cut = mx - 9 * pol.temp; for (let x = 0; x < c; x++) { if (util[x] > cut) { util[x] = Math.exp((util[x] - mx) / pol.temp); tot += util[x]; } else util[x] = 0; } let r = rng() * tot; let last = -1; for (let x = 0; x < c; x++) if (util[x] > 0) { last = cid[x]; r -= util[x]; if (r <= 0) return last; } return last;
   }
-  const OPP = { kPop: cfgD.kPop, kT: cfgD.kT, kS: 2, kM: 0, temp: cfgD.temp, mg: cfgD.mg, stop: .25 };
+  const OPP = { kPop: cfgD.kPop, kT: cfgD.kT, kS: 2, kM: 0, temp: cfgD.temp, mg: cfgD.mg, stop: .25, tilt: 1 };
   const SHAPES = [.17, .21, .26, .32, .40];
   const myPol = (shape) => ({ shape, kPop: 0, kT: 26, kS: 22, kM: 22, temp: .35, stop: 0 });
   function cloneState(S) { return { n: S.n, me: S.me, minP: S.minP, maxP: S.maxP, taken: S.taken.slice(), rost: S.rost.map((r) => r.slice()), left: S.left.slice(), done: S.done.slice(), turn: S.turn, order: S.order, avail: S.avail.slice(), mg: S.mg.slice(), mw: S.mw, ag: S.ag.map((a) => a.slice()) }; }

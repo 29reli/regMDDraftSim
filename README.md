@@ -24,11 +24,27 @@ Use "Edit point values" on the board to move Pokémon between prices.
 - `sim/gate_*.js`: checks for damage estimates, illegal choices and special interactions.
 - `research/`: the scripts that fitted the ratings to real draft results.
 
+## How the other coaches draft
+The simulated coaches copy real ones. `research/draft_behaviour.py` and `calib_draft.js` learn how often, and in which round, each Pokémon is taken from:
+- 20 Reg M-C leagues of 8 coaches (Smogon VGC Draft IV), with pick order
+- 11 Reg M-B leagues of 8 coaches (Reg M-B Draft Kickoff), with pick order
+- the teams of 336 coaches seen in draft-league replays during Reg M-D
+
+`research/check_draft.js` tests this on drafts that were hidden from the model:
+
+| Hidden test | First version | Now |
+|---|---|---|
+| Round-1 picks, Reg M-C leagues (correlation) | 0.53 | 0.85 |
+| Round-1 picks, Reg M-B leagues (correlation) | 0.19 | 0.82 |
+| Ownership among the 336 coaches, 10+ points (correlation) | 0.51 | 0.83 |
+
+No public Reg M-D draft with pick order was found, so Pokémon new to M-D are assumed to go about when others at their price do, adjusted for tournament usage.
+
 ## Notes
 - The league sheet lists Meganium twice, at 12 and 1. The 12-point entry is Mega Meganium.
 - Percentages assume equally skilled players. Treat gaps under about 1 point as a tie.
 
 ## Credits
-Pokémon data and battle engine: [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) (MIT). Draft data: public Showdown replays and Smogon's VGC Draft IV sheets. Community prices: Drafteon. Tournament records: Pikalytics. Font: Barlow (SIL Open Font License). Sprites load from Pokémon Showdown.
+Pokémon data and battle engine: [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) (MIT). Draft data: public Showdown replays and Smogon's VGC Draft IV and Reg M-B Draft Kickoff sheets. Community prices: Drafteon. Tournament records: Pikalytics. Page style after the [Pokémon Showdown damage calculator](https://github.com/smogon/damage-calc) (MIT). Sprites load from Pokémon Showdown.
 
 Unofficial fan project, not affiliated with Nintendo, The Pokémon Company, Smogon or Pokémon Showdown.
