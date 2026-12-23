@@ -43,9 +43,14 @@ function pickSet(e,opp,w,rng,used,opts){ // returns {moves,item,evs,nature,ab,va
   if(has(e,'recover')) U.push(['recover',.05+bulk*.10]); else if(has(e,'roost')) U.push(['roost',.04+bulk*.08]); else if(has(e,'slackoff')||has(e,'softboiled')||has(e,'moonlight')||has(e,'synthesis')||has(e,'morningsun')) U.push([['slackoff','softboiled','moonlight','synthesis','morningsun'].find(m=>has(e,m)),.04+bulk*.08]); if(has(e,'lifedew')) U.push(['lifedew',.08]);
   const boost=main==='Physical'?(has(e,'dragondance')?['dragondance',.13]:has(e,'swordsdance')?['swordsdance',.11]:has(e,'bulkup')?['bulkup',.07]:null):(has(e,'quiverdance')?['quiverdance',.18]:has(e,'nastyplot')?['nastyplot',.12]:has(e,'calmmind')?['calmmind',.09]:has(e,'tailglow')?['tailglow',.14]:null); if(boost) U.push([boost[0],boost[1]*(off>.4?1:.5)]);
   if(has(e,'shellsmash')) U.push(['shellsmash',.14]); if(has(e,'taunt')&&R.prank) U.push(['taunt',.12]); if(has(e,'encore')&&R.prank) U.push(['encore',.12]); if(has(e,'bellydrum')) U.push(['bellydrum',.04]);
+  // weather / terrain disruption and other tech picks, valued against this specific opponent
+  { const WM={raindance:'rain',sunnyday:'sun',sandstorm:'sand',snowscape:'snow'}; const oppW={}; opp.forEach((j,x)=>{ const rw=ROLE(E[j]).wea; if(rw) oppW[rw]=(oppW[rw]||0)+w[x]; }); const ow=Object.keys(oppW); const dis=ow.reduce((a,k)=>a+oppW[k],0); if(dis>0) for(const m in WM) if(has(e,m)&&!oppW[WM[m]]) U.push([m,Math.min(.24,.03+.55*dis)+(opts.mates&&opts.mates.some(z=>WUSE[z.ab]===WM[m]||WUSE[z.ab0]===WM[m])?.08:0)]);
+    if(has(e,'wideguard')){ const sp=opp.reduce((a,j,x)=>a+w[x]*(E[j].dm.some((mm,k)=>SPRE.includes(mm)&&E[j].mat[k]&&E[j].mat[k][e.i]>.35)?1:0),0); U.push(['wideguard',.02+.18*sp]); }
+    if(has(e,'charm')) U.push(['charm',off<.35?.03+.08*oppPhys:.01]); if(has(e,'featherdance')) U.push(['featherdance',off<.4?.04+.08*oppPhys:.01]); if(has(e,'eerieimpulse')) U.push(['eerieimpulse',off<.4?.03+.08*(1-oppPhys):.01]); if(has(e,'coaching')) U.push(['coaching',off<.45?.12:.04]); if(has(e,'decorate')) U.push(['decorate',off<.45?.16:.05]);
+    if(has(e,'yawn')) U.push(['yawn',.11]); if(has(e,'hypnosis')) U.push(['hypnosis',.11]); if(has(e,'glare')) U.push(['glare',.16]); if(has(e,'stunspore')) U.push(['stunspore',R.prank?.15:.07]); if(has(e,'nuzzle')&&!moves.includes('nuzzle')) U.push(['nuzzle',.13]); if(has(e,'leechseed')) U.push(['leechseed',.03+bulk*.04]); if(has(e,'disable')) U.push(['disable',.06]); if(has(e,'encore')&&!R.prank) U.push(['encore',.07]); if(has(e,'taunt')&&!R.prank) U.push(['taunt',.05]); if(has(e,'perishsong')&&(e.ab==='shadowtag')) U.push(['perishsong',.25]); if(has(e,'strengthsap')) U.push(['strengthsap',.08+.08*oppPhys]); if(has(e,'healpulse')) U.push(['healpulse',.07]); if(has(e,'shedtail')) U.push(['shedtail',.2]); if(has(e,'revivalblessing')) U.push(['revivalblessing',.22]); if(has(e,'quickguard')) U.push(['quickguard',.03]); if(has(e,'haze')) U.push(['haze',.03]); if(has(e,'kingsshield')) U.push(['kingsshield',.2]); if(has(e,'banefulbunker')) U.push(['banefulbunker',.2]); if(has(e,'spikyshield')) U.push(['spikyshield',.2]); }
   if(has(e,'protect')) U.push(['protect',e.bs.spe>=120||bulk<1?.17:.19]);
   U.forEach(u=>u[1]*=(1+.25*(rng()-.5))); U.sort((a,b)=>b[1]-a[1]);
-  let uv=0, ui=0; while(moves.length<4){ const [k,g]=nd(); const u=U[ui]; const g2=g*(moves.length>=3?1:1.1); if(u&&(u[1]>g2||k<0)){ if(!moves.includes(u[0])){ moves.push(u[0]); uv+=u[1]*(u[0]==='protect'?.5:1);} ui++; } else if(k>=0){ take(k); off+=g; } else break; }
+  let uv=0, ui=0; while(moves.length<4){ const [k,g]=nd(); const u=U[ui]; const g2=g*(moves.length>=3?1:1.1); if(u&&(u[1]>g2||k<0)){ const PT=['protect','kingsshield','banefulbunker','spikyshield','detect']; if(!moves.includes(u[0])&&!(PT.includes(u[0])&&moves.some(z=>PT.includes(z)))){ moves.push(u[0]); uv+=u[1]*(u[0]==='protect'?.5:1);} ui++; } else if(k>=0){ take(k); off+=g; } else break; }
   if(!moves.length) moves.push(e.pool[0]);
   const status=moves.some(m=>dex.moves.get(m).category==='Status'), prot=moves.includes('protect'), nstat=moves.filter(m=>dex.moves.get(m).category==='Status').length;
   // defence
@@ -66,8 +71,8 @@ function pickSet(e,opp,w,rng,used,opts){ // returns {moves,item,evs,nature,ab,va
 function weights(opp){ let s=0; const w=opp.map(j=>{const v=Math.exp(3.0*base(E[j])); s+=v; return v;}); return w.map(x=>x/s); }
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
 // choose 6
-function prepTeam(roster,opp,rng,noise=.12){
-  const w=weights(opp); const sc=roster.map(i=>{ const e=E[i]; const s=pickSet(e,opp,w,rng,new Set(),{need:{tw:1,tr:1}}); return {i,e,v:s.val+1.0*base(e)+noise*(rng()+rng()-1)*2}; }).sort((a,b)=>b.v-a.v);
+function prepTeam(roster,opp,rng,noise=.12,force=-1){
+  const w=weights(opp); const sc=roster.map(i=>{ const e=E[i]; const s=pickSet(e,opp,w,rng,new Set(),{need:{tw:1,tr:1}}); return {i,e,v:s.val+1.0*base(e)+noise*(rng()+rng()-1)*2+(i===force?9:0)}; }).sort((a,b)=>b.v-a.v);
   const six=[]; const nums=new Set(); let megas=0; const R={}; const pool=sc.slice();
   while(six.length<6&&pool.length){ let bi=-1,bv=-1e9; pool.forEach((x,k)=>{ if(nums.has(x.e.num)) return; let v=x.v; const r=ROLE(x.e); if(x.e.mega){ if(megas>=2) return; if(megas===1) v-=.22; if(megas===0) v+=.10; }
       if(r.fo&&!R.fo) v+=.10; if((r.tw||r.tr||r.icy)&&!R.sc) v+=.12; if(r.redir&&!R.redir) v+=.06; if(r.intim&&!R.intim) v+=.06;
@@ -76,14 +81,14 @@ function prepTeam(roster,opp,rng,noise=.12){
     if(bi<0) break; const x=pool.splice(bi,1)[0]; six.push(x); nums.add(x.e.num); if(x.e.mega) megas++; const r=ROLE(x.e); if(r.fo) R.fo=1; if(r.tw||r.tr||r.icy) R.sc=1; if(r.redir) R.redir=1; if(r.intim) R.intim=1; }
   // speed plan
   const avgS=six.reduce((a,x)=>a+x.e.bs.spe,0)/six.length, oS=opp.reduce((a,j,k)=>a+w[k]*E[j].bs.spe,0); const canTR=six.some(x=>ROLE(x.e).tr), canTW=six.some(x=>ROLE(x.e).tw); const tr=canTR&&avgS<oS-12&&six.filter(x=>x.e.bs.spe<=65).length>=3;
-  const opt={need:{tw:canTW&&!tr,tr:tr?1:0},tr,grassy:six.some(x=>x.e.ab==='grassysurge'),psy:six.some(x=>x.e.ab==='psychicsurge')};
+  const opt={mates:six.map(x=>x.e),need:{tw:canTW&&!tr,tr:tr?1:0},tr,grassy:six.some(x=>x.e.ab==='grassysurge'),psy:six.some(x=>x.e.ab==='psychicsurge')};
   const used=new Set(six.filter(x=>x.e.stone).map(x=>x.e.stone)); six.sort((a,b)=>b.v-a.v);
   for(const x of six){ x.set=pickSet(x.e,opp,w,rng,used,opt); if(x.set.item) used.add(x.set.item); }
   return six; }
 function toPS(six){ return six.map(x=>({name:'m'+x.i,species:x.e.base.name,item:x.set.item,ability:x.set.ab,moves:x.set.moves,nature:x.set.nature,evs:x.set.evs,ivs:{hp:31,atk:31,def:31,spa:31,spd:31,spe:31},level:50,gender:x.e.base.gender||''})); }
 // choose 4 of 6 + leads, given the opponent's revealed 6
-function choose4(six,oppSix,rng,noise=.10){
-  const opp=oppSix.map(x=>x.i), w=weights(opp); const PVt=pvTable(); const val=six.map(x=>{ let v=0; opp.forEach((j,k)=>v+=w[k]*(x.set.moves[0]==='transform'?0:PVt[x.i][j])); return v*.6+x.set.val*.5+base(x.e)+noise*(rng()-.5)*2; });
+function choose4(six,oppSix,rng,noise=.10,force=-1){
+  const opp=oppSix.map(x=>x.i), w=weights(opp); const PVt=pvTable(); const val=six.map(x=>{ let v=0; opp.forEach((j,k)=>v+=w[k]*(x.set.moves[0]==='transform'?0:PVt[x.i][j])); return v*.6+x.set.val*.5+base(x.e)+noise*(rng()-.5)*2+(x.i===force?9:0); });
   let best=null,bv=-1e9; const n=six.length; for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)for(let c=b+1;c<n;c++)for(let d=c+1;d<n;d++){ const s=[a,b,c,d]; let v=val[a]+val[b]+val[c]+val[d]; const me=s.filter(k=>six[k].e.mega).length; if(me===0) v-=.12; if(me>=2) v-=.35; const has=f=>s.some(k=>f(ROLE(six[k].e),six[k].set.moves)); if(has((r,m)=>m.includes('fakeout'))) v+=.10; if(has((r,m)=>m.includes('tailwind')||m.includes('trickroom')||m.includes('icywind')||m.includes('electroweb'))) v+=.10; if(has((r,m)=>m.includes('followme')||m.includes('ragepowder'))) v+=.06;
     { const nm=s.map(k=>six[k].e.n); if(nm.includes('Dondozo')&&nm.includes('Tatsugiri')) v+=.5; else if(nm.includes('Tatsugiri')&&six[s[nm.indexOf('Tatsugiri')]].set.ab==='commander') v-=.05; } for(const k of s){ const u=WUSE[six[k].e.ab]||WUSE[six[k].e.ab0]; if(u) v+=s.some(q=>ROLE(six[q].e).wea===u)?.15:-.10; } if(v>bv){bv=v;best=s;} }
   if(!best) best=six.map((_,k)=>k).slice(0,4);
