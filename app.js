@@ -31,7 +31,7 @@ const rebuildEngine = () => { D = DraftEngine.create(model, { prices: st.prices 
 const over = () => S.turn >= S.order.length; const cur = () => over() ? -1 : S.order[S.turn];
 
 // ---------- workers ----------
-const NW = Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 1)); const pool = []; let queue = [], job = 0, msgId = 0; const waiting = {};
+const NW = Math.max(2, Math.min(12, (navigator.hardwareConcurrency || 4) - 2)), DEPTH = NW >= 8 ? 5 : NW >= 4 ? 2 : 1; const pool = []; let queue = [], job = 0, msgId = 0; const waiting = {};
 function pump() { for (const w of pool) if (!w.busy && queue.length) { const q = queue.shift(); if (q.m.job !== job) { q.res(null); pump(); return; } w.busy = q; w.w.postMessage(q.m); } }
 for (let i = 0; i < NW; i++) { const w = { w: new Worker('worker.js'), busy: true }; w.w.onmessage = (ev) => { if (ev.data.type === 'ready') { w.busy = null; pump(); return; } const q = w.busy; w.busy = null; if (q) q.res(ev.data.job === job ? ev.data.out : null); pump(); }; w.w.onerror = () => { const q = w.busy; w.busy = null; if (q && q.res) q.res(null); }; w.w.postMessage({ type: 'init', model, prices: st.prices, key: pkey() }); pool.push(w); }
 const run = (m) => new Promise((res) => { queue.push({ m: Object.assign({ id: ++msgId, job, cfg: cfg(), prices: st.prices, key: pkey() }, m), res }); pump(); });
@@ -44,14 +44,14 @@ async function think() {
   const seed = 1 + st.picks.length * 101; const acc = {};
   if (rec.mode !== 'pick' && !over()) run({ type: 'predict', reps: 300, seed }).then((o) => { if (o && my === job) { rec.pred = Object.entries(o).map(([k, v]) => [+k, v / 300]).filter((x) => x[0] >= 0).sort((a, b) => b[1] - a[1]).slice(0, 5); drawAdvice(); } });
   if (rec.mode === 'finished') { drawAdvice(); return; }
-  Promise.all(Array.from({ length: 4 }, (_, k) => run({ type: 'survival', reps: 60, seed: seed + k * 977, skip: mine }))).then((L) => { if (my !== job || L.some((x) => !x)) return; rec.surv = L[0].map((_, i) => L.reduce((s, x) => s + x[i], 0) / L.length); drawAdvice(); });
+  Promise.all(Array.from({ length: 4 }, (_, k) => run({ type: 'survival', reps: 60 * Math.min(3, DEPTH), seed: seed + k * 977, skip: mine }))).then((L) => { if (my !== job || L.some((x) => !x)) return; rec.surv = L[0].map((_, i) => L.reduce((s, x) => s + x[i], 0) / L.length); drawAdvice(); });
   let cands = D.candidates(S, 26); if (S.rost[st.me].length === 0) for (const n of EXPERT) { const i = ix[n]; if (!S.taken[i] && !cands.includes(i) && D.legal(S, st.me, i, D.reserve(S, st.me))) cands.push(i); }
   const settle = () => { rec.list = Object.keys(acc).map((k) => Object.assign({ i: +k, av: acc[k].a ? acc[k].k / acc[k].a : 1 }, D.value(acc[k]))).filter((x) => x.n > 0).sort((a, b) => b.best - a.best); rec.live = new Set(cands); };
   if (mine) {
-    if (S.rost[st.me].length >= st.minP) cands.push(-1); const stages = [[24, .42], [60, .4], [160, .5], [320, 0]]; const total = stages.reduce((s, x, k) => s + x[0] * [26, 11, 5, 3][k], 0); let spent = 0, sd = seed;
+    if (S.rost[st.me].length >= st.minP) cands.push(-1); const stages = [[24, .42], [60, .4], [160, .5], [320, 0]].map(([r, k]) => [r * DEPTH, k]); const total = stages.reduce((s, x, k) => s + x[0] * [26, 11, 5, 3][k], 0); let spent = 0, sd = seed;
     for (const [reps, keep] of stages) { const chunk = Math.max(5, Math.ceil(reps / NW / 5) * 5); const jobs = []; for (let r = 0; r < reps; r += chunk) { jobs.push(run({ type: 'roll', cands, reps: chunk, seed: sd }).then((o) => { if (!o || my !== job) return; mergeAcc(acc, o); spent += chunk * cands.length; rec.done = Math.min(1, spent / total); settle(); drawAdvice(); })); sd += chunk; } await Promise.all(jobs); if (my !== job) return; settle(); if (keep) cands = rec.list.filter((x) => rec.live.has(x.i)).slice(0, Math.max(3, Math.ceil(cands.length * keep))).map((x) => x.i); }
   } else {
-    const parts = NW * 3; let k = 0; await Promise.all(Array.from({ length: parts }, (_, q) => run({ type: 'plan', cands, states: 3, reps: 5, seed: seed + q * 131 }).then((o) => { if (!o || my !== job) return; mergeAcc(acc, o); rec.done = ++k / parts; settle(); drawAdvice(); })));
+    const parts = NW * (DEPTH > 1 ? 6 : 3); let k = 0; await Promise.all(Array.from({ length: parts }, (_, q) => run({ type: 'plan', cands, states: 3, reps: 5, seed: seed + q * 131 }).then((o) => { if (!o || my !== job) return; mergeAcc(acc, o); rec.done = ++k / parts; settle(); drawAdvice(); })));
   }
   if (my !== job) return; rec.done = 1; drawAdvice(); if (tab === 'board') drawBoard();
 }
