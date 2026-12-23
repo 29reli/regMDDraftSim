@@ -8,6 +8,7 @@ function create(model, opts) {
   const E = model.entries, N = E.length, KS = Float32Array.from(b64(model.ks)); for (let i = 0; i < N; i++) for (let j = i; j < N; j++) { const v = (KS[i * N + j] - KS[j * N + i]) / 2; KS[i * N + j] = v; KS[j * N + i] = -v; } const Q = model.q, TW = model.tw;
   const price = Float64Array.from(E, (e) => (opts && opts.prices && opts.prices[e.n] !== undefined) ? opts.prices[e.n] : e.p);
   const T = Float64Array.from(E, (e) => e.T), pop = Float64Array.from(E, (e) => e.pop), num = Int32Array.from(E, (e) => e.num), spe = Float64Array.from(E, (e) => e.bs[5]), mega = Uint8Array.from(E, (e) => e.m), bulk = Float64Array.from(E, (e) => e.bulk);
+  const byP = Array.from({ length: N }, (_, i) => i).sort((a, b) => price[a] - price[b]); const start = new Int32Array(80); { let k = 0; for (let p = 0; p < 80; p++) { while (k < N && price[byP[k]] < p) k++; start[p] = k; } }
   const TY = {}; let tn = 0; const tmask = Int32Array.from(E, (e) => e.ty.reduce((a, t) => a | (1 << (TY[t] !== undefined ? TY[t] : (TY[t] = tn++))), 0));
   const FL = ['fo', 'redir', 'tw', 'trm', 'icy', 'intim', 'prank', 'pblock', 'ef', 'gg', 'setup', 'wg', 'sleep', 'veil', 'screens', 'prio', 'phys']; const bit = {}; FL.forEach((f, i) => bit[f] = 1 << i);
   const fl = Int32Array.from(E, (e) => FL.reduce((a, f) => a | (e.f[f] ? bit[f] : 0), 0));
@@ -47,7 +48,7 @@ function create(model, opts) {
   function versus(A, nA, B, nB, out) {
     // simultaneous, damped best responses: symmetric by construction, so versus(A,B) = -versus(B,A)
     for (let i = 0; i < nA; i++) uA[i] = T[A[i]]; for (let j = 0; j < nB; j++) uB[j] = T[B[j]]; let pa = bring(A, nA, uA, wA, oA), pb = bring(B, nB, uB, wB, oB);
-    for (let it = 1; it <= 4; it++) {
+    for (let it = 1; it <= 3; it++) {
       for (let i = 0; i < nA; i++) { let s = 0; const r = A[i] * N; for (let j = 0; j < nB; j++) s += wB[j] * KS[r + B[j]]; uA[i] = T[A[i]] + s * Q; }
       for (let j = 0; j < nB; j++) { let s = 0; const r = B[j] * N; for (let i = 0; i < nA; i++) s += wA[i] * KS[r + A[i]]; uB[j] = T[B[j]] + s * Q; }
       const g = it === 1 ? .7 : .4; const qa = bring(A, nA, uA, tA, oA), qb = bring(B, nB, uB, tB, oB); pa += g * (qa - pa); pb += g * (qb - pb); for (let i = 0; i < nA; i++) wA[i] += g * (tA[i] - wA[i]); for (let j = 0; j < nB; j++) wB[j] += g * (tB[j] - wB[j]);
@@ -64,33 +65,37 @@ function create(model, opts) {
   function snake(n, rounds, manual) { const o = []; for (let r = 0; r < rounds; r++) for (let k = 0; k < n; k++) o.push(r % 2 ? n - 1 - k : k); return o; }
   // state: {n, me, order:[team per pick], picks:[entry or -1 for pass], budgets:[...], minP, maxP}
   function buildState(cfg) {
-    const S = { n: cfg.n, me: cfg.me, minP: cfg.minP || 9, maxP: cfg.maxP || 11, taken: new Uint8Array(N), rost: [], left: new Float64Array(cfg.n), done: new Uint8Array(cfg.n), turn: 0, order: snake(cfg.n, cfg.maxP || 11), avail: new Int32Array(64), min1: 1 };
-    for (let t = 0; t < cfg.n; t++) { S.rost.push([]); S.left[t] = cfg.budgets[t]; } if (cfg.banned) for (const b of cfg.banned) S.taken[b] = 1; for (let i = 0; i < N; i++) if (!S.taken[i]) S.avail[Math.max(1, Math.round(price[i]))]++;
-    for (const p of cfg.picks || []) { const t = p.t !== undefined ? p.t : S.order[S.turn]; if (p.e >= 0 && !S.taken[p.e]) { S.rost[t].push(p.e); S.left[t] -= price[p.e]; S.taken[p.e] = 1; S.avail[Math.max(1, Math.round(price[p.e]))]--; } else if (p.e === -2) S.done[t] = 1; if (!p.extra) S.turn++; } return S;
+    const S = { n: cfg.n, me: cfg.me, minP: cfg.minP || 9, maxP: cfg.maxP || 11, taken: new Uint8Array(N), rost: [], left: new Float64Array(cfg.n), done: new Uint8Array(cfg.n), turn: 0, order: snake(cfg.n, cfg.maxP || 11), avail: new Int32Array(64), mg: new Float32Array(N), mw: 0, ag: [] };
+    for (let t = 0; t < cfg.n; t++) { S.ag.push(new Int32Array(6)); S.rost.push([]); S.left[t] = cfg.budgets[t]; } if (cfg.banned) for (const b of cfg.banned) S.taken[b] = 1; for (let i = 0; i < N; i++) if (!S.taken[i]) S.avail[Math.max(1, Math.round(price[i]))]++;
+    for (const p of cfg.picks || []) { const t = p.t !== undefined ? p.t : S.order[S.turn]; if (p.e >= 0 && !S.taken[p.e]) take(S, t, p.e); else if (p.e === -2) S.done[t] = 1; if (!p.extra) S.turn++; } return S;
   }
   // can team t afford entry i and still reach the minimum roster size?
   function reserve(S, t) { const need = Math.max(0, S.minP - S.rost[t].length - 1); let s = 0, k = 0; for (let p = 1; p < 64 && k < need; p++) { const c = Math.min(S.avail[p], need - k); s += c * p; k += c; } return s; }
   function legal(S, t, i, res) { return !S.taken[i] && price[i] <= S.left[t] - res + 1e-9; }
-  function take(S, t, i) { S.rost[t].push(i); S.left[t] -= price[i]; S.taken[i] = 1; S.avail[Math.max(1, Math.round(price[i]))]--; }
-  const util = new Float64Array(N);
+  // ag: [flags, weather set, weather used, terrain, types, megas]; mg: running matchup score of every entry against the other coaches' rosters
+  function take(S, t, i) { const R = S.rost[t]; if (t !== S.me && S.me >= 0) { const c = 1 / (1 + R.length * .25); const mg = S.mg; for (let k = 0, r = i; k < N; k++, r += N) mg[k] += c * KS[r]; S.mw += c; } R.push(i); S.left[t] -= price[i]; S.taken[i] = 1; S.avail[Math.max(1, Math.round(price[i]))]--; const g = S.ag[t]; g[0] |= fl[i]; g[1] |= wea[i]; g[2] |= wu[i]; g[3] |= terr[i]; g[4] |= tmask[i]; g[5] += mega[i]; }
+  function synFast(g, R, i) { const n = num[i]; for (let k = 0; k < R.length; k++) if (num[R[k]] === n) return -.5; const f = fl[i], o = g[0]; let v = 0; if (wu[i] & g[1]) v += .8 * w['weather+abuser']; if (wea[i] & g[2]) v += .8 * w['weather+abuser']; if (wea[i] && g[1] && !(wea[i] & g[1])) v -= .02; if ((f & bit.fo) && !(o & bit.fo)) v += .02; if ((f & (bit.tw | bit.trm)) && !(o & (bit.tw | bit.trm))) v += .03; if ((f & bit.redir) && !(o & bit.redir)) v += .03; if ((f & bit.intim) && !(o & bit.intim)) v += .02; return v + .35 * w.typeoverlap * pc(tmask[i] & g[4]); }
+  const util = new Float64Array(N), cid = new Int32Array(N);
   function synGain(R, i) { let v = 0, fo = 0, sc = 0, rd = 0, it = 0, mg = 0; const n = R.length, tm = tmask[i]; for (let k = 0; k < n; k++) { const j = R[k]; if (num[j] === num[i]) return -.5; const f = fl[j]; if (f & bit.fo) fo = 1; if (f & (bit.tw | bit.trm)) sc = 1; if (f & bit.redir) rd = 1; if (f & bit.intim) it = 1; mg += mega[j]; if (wu[i] && (wu[i] & wea[j])) v += w['weather+abuser'] * .8; if (wu[j] && (wu[j] & wea[i])) v += w['weather+abuser'] * .8; if (wea[i] && wea[j] && wea[i] !== wea[j]) v -= .02; if ((i === iD && j === iT) || (i === iT && j === iD)) v += w.commander; if ((terr[j] & 4) && (fl[i] & bit.ef)) v += w['psyterrain+EF']; if ((terr[i] & 4) && (f & bit.ef)) v += w['psyterrain+EF']; v += .35 * w.typeoverlap * pc(tm & tmask[j]); }
     const f = fl[i]; if (!fo && (f & bit.fo)) v += .02; if (!sc && (f & (bit.tw | bit.trm))) v += .03; if (!rd && (f & bit.redir)) v += .03; if (!it && (f & bit.intim)) v += .02; if (mega[i]) v += mg === 0 ? .06 : mg === 1 ? .0 : mg === 2 ? -.07 : -.2; else if (n >= 6 && mg === 0) v -= .02; return v; }
-  function matchGain(S, t, i) { let s = 0, m = 0; const r = i * N; for (let o = 0; o < S.n; o++) if (o !== t) { const R = S.rost[o]; for (let k = 0; k < R.length; k++) { const c = 1 / (1 + k * .25); s += KS[r + R[k]] * c; m += c; } } return m > 0 ? 4 * s * Q / m * Math.min(1, m / 6) : 0; }
+  function matchGain(S, t, i) { if (t === S.me) return S.mw > 0 ? 4 * S.mg[i] * Q / S.mw * Math.min(1, S.mw / 6) : 0; let s = 0, m = 0; const r = i * N; for (let o = 0; o < S.n; o++) if (o !== t) { const R = S.rost[o]; for (let k = 0; k < R.length; k++) { const c = 1 / (1 + k * .25); s += KS[r + R[k]] * c; m += c; } } return m > 0 ? 4 * s * Q / m * Math.min(1, m / 6) : 0; }
   // one pick for a simulated coach
   function autoPick(S, t, rng, pol) {
     const k = S.rost[t].length; const res = reserve(S, t); if (k >= S.minP) { // optional 10th/11th pick: take something useful if affordable
       if (S.left[t] < 1 || (pol.stop && rng() < pol.stop)) return -1; }
     const slots = S.maxP - k, left = S.left[t]; let tgt, sd; const cheap = Math.max(1, S.minP - k - 1);
     if (pol.shape) { tgt = Math.max(1, (left - cheap) * pol.shape); sd = 2.2 + pol.shape * 4; if (S.minP - k <= 1) { tgt = left / Math.max(1, S.maxP - k > 1 && left > 4 ? 1.6 : 1); sd = 4; } } else { tgt = Math.max(1, left * PROF[Math.min(k, 10)]); sd = SDP[Math.min(k, 10)]; if (k >= 7) tgt = Math.max(tgt, left / Math.max(1, Math.min(slots, 3))); }
-    let mx = -1e9; const R = S.rost[t]; const cap = left - res; let mg = 0; if (pol.mg) for (let q = 0; q < R.length; q++) mg += mega[R[q]]; const mb = pol.mg ? pol.mg * (mg === 0 ? .5 + .22 * k : mg === 1 ? .05 + .12 * k : mg === 2 ? -.9 : -2.4) : 0; for (let i = 0; i < N; i++) { if (S.taken[i] || price[i] > cap) { util[i] = -1e9; continue; } const d = (price[i] - tgt) / sd; if (d < -3.2 || d > 3.2 && k < 8) { util[i] = -1e9; if (d < 0) { util[i] = -40 + price[i] * .1; } else continue; if (util[i] > mx) mx = util[i]; continue; }
-      const u = -.5 * d * d + pol.kPop * pop[i] + pol.kT * T[i] + pol.kS * synGain(R, i) + (mb && mega[i] ? mb : 0) + (pol.kM ? pol.kM * matchGain(S, t, i) : 0); util[i] = u; if (u > mx) mx = u; }
-    if (mx < -1e8) return -1; if (pol.temp <= 0) { let b = -1, bv = -1e9; for (let i = 0; i < N; i++) if (util[i] > bv) { bv = util[i]; b = i; } return b; }
-    let tot = 0; for (let i = 0; i < N; i++) { if (util[i] > mx - 9 * pol.temp) { util[i] = Math.exp((util[i] - mx) / pol.temp); tot += util[i]; } else util[i] = 0; } let r = rng() * tot; for (let i = 0; i < N; i++) if (util[i] > 0) { r -= util[i]; if (r <= 0) return i; } for (let i = N - 1; i >= 0; i--) if (util[i] > 0) return i; return -1;
+    const R = S.rost[t], cap = left - res, g = S.ag[t], isMe = t === S.me && pol.kM > 0, mb = pol.mg ? pol.mg * (g[5] === 0 ? .5 + .22 * k : g[5] === 1 ? .05 + .12 * k : g[5] === 2 ? -.9 : -2.4) : 0;
+    let lo = Math.max(0, Math.floor(Math.min(tgt, cap) - 2.6 * sd)), hi = Math.min(cap, tgt + 2.6 * sd); let mx = -1e9, c = 0; const kS = pol.kS, kP = pol.kPop, kT = pol.kT, mgs = isMe && S.mw > 0 ? pol.kM * 4 * Q / S.mw * Math.min(1, S.mw / 6) : 0;
+    for (let x = start[Math.min(79, lo)]; x < N; x++) { const i = byP[x], p = price[i]; if (p > hi) break; if (S.taken[i]) continue; const d = (p - tgt) / sd; let u = -.5 * d * d + kP * pop[i] + kT * T[i] + kS * (isMe ? synGain(R, i) : synFast(g, R, i)); if (mb && mega[i]) u += mb; if (mgs) u += mgs * S.mg[i]; util[c] = u; cid[c++] = i; if (u > mx) mx = u; }
+    if (!c) { for (let x = N - 1; x >= 0; x--) { const i = byP[x]; if (!S.taken[i] && price[i] <= cap) return i; } return -1; }
+    if (pol.temp <= 0) { let b = 0; for (let x = 1; x < c; x++) if (util[x] > util[b]) b = x; return cid[b]; }
+    let tot = 0; const cut = mx - 9 * pol.temp; for (let x = 0; x < c; x++) { if (util[x] > cut) { util[x] = Math.exp((util[x] - mx) / pol.temp); tot += util[x]; } else util[x] = 0; } let r = rng() * tot; let last = -1; for (let x = 0; x < c; x++) if (util[x] > 0) { last = cid[x]; r -= util[x]; if (r <= 0) return last; } return last;
   }
   const OPP = { kPop: cfgD.kPop, kT: cfgD.kT, kS: 2, kM: 0, temp: cfgD.temp, mg: cfgD.mg, stop: .25 };
   const SHAPES = [.17, .21, .26, .32, .40];
   const myPol = (shape) => ({ shape, kPop: 0, kT: 26, kS: 22, kM: 22, temp: .35, stop: 0 });
-  function cloneState(S) { return { n: S.n, me: S.me, minP: S.minP, maxP: S.maxP, taken: S.taken.slice(), rost: S.rost.map((r) => r.slice()), left: S.left.slice(), done: S.done.slice(), turn: S.turn, order: S.order, avail: S.avail.slice() }; }
+  function cloneState(S) { return { n: S.n, me: S.me, minP: S.minP, maxP: S.maxP, taken: S.taken.slice(), rost: S.rost.map((r) => r.slice()), left: S.left.slice(), done: S.done.slice(), turn: S.turn, order: S.order, avail: S.avail.slice(), mg: S.mg.slice(), mw: S.mw, ag: S.ag.map((a) => a.slice()) }; }
   function finish(S, rng, mine, untilMe) { while (S.turn < S.order.length) { const t = S.order[S.turn]; if (untilMe && t === S.me) return; if (!S.done[t]) { const i = autoPick(S, t, rng, t === S.me ? mine : OPP); if (i >= 0) take(S, t, i); else if (S.rost[t].length >= S.minP) S.done[t] = 1; } S.turn++; } }
   function score(S) { const A = S.rost[S.me]; let s = 0, m = 0; for (let o = 0; o < S.n; o++) if (o !== S.me) { s += bo3(sig(versus(A, A.length, S.rost[o], S.rost[o].length))); m++; } return s / m; }
   function candidates(S, limit) { const t = S.me, res = reserve(S, t), cap = S.left[t] - res, R = S.rost[t], L = []; const k = R.length; const lam = .012 * 1.0; for (let i = 0; i < N; i++) { if (S.taken[i] || price[i] > cap) continue; const v = T[i] + synGain(R, i) + matchGain(S, t, i); L.push([i, v - lam * price[i], v]); }
