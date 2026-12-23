@@ -7,10 +7,11 @@ A live draft assistant for a Pokémon Champions VGC Regulation M-D draft league,
 It is a static site with no build step.
 
 ## Using it
-1. Open League setup. Choose 3 to 8 coaches, your seat, names and points.
+1. Open League setup. Choose 3 to 14 coaches, your seat, names and points. Coaches can be renamed any time on the Rosters tab.
 2. Enter each coach's pick as it happens: type part of a name and press Enter.
-3. On your turn, the left panel ranks the best picks. Between turns it plans ahead and shows how likely each target is to reach you.
-4. After the draft, Weekly prep shows which 6 to register against each opponent.
+3. Round 1 is always a Mega: Froslass, Gengar, Staraptor, Charizard Y, Dragonite, in that order, then the other Megas by projected wins.
+4. After that, the left panel ranks picks purely by simulated results. Between turns it plans ahead and shows how likely each target is to reach you.
+5. After the draft, Weekly prep shows which 6 to register against each opponent.
 
 Picks are saved in your browser. "Copy draft link" makes a link that restores the draft anywhere.
 Use "Edit point values" on the board to move Pokémon between prices.
@@ -19,7 +20,6 @@ Use "Edit point values" on the board to move Pokémon between prices.
 - `model.json`: a rating for all 365 board entries, a 365 x 365 matchup table and team-synergy weights.
 - `engine.js`: evaluates rosters, models the other coaches and tests each candidate by finishing the draft many times.
 - `worker.js`, `app.js`, `app.css`, `index.html`: the interface.
-- `openings.json`: precomputed first-pick values for every seat.
 - `sim/`: the battle simulator that produced the matchup table. It runs on Pokémon Showdown's engine, and both sides build sets for the opponent from full legal movepools.
 - `sim/gate_*.js`: checks for damage estimates, illegal choices and special interactions.
 - `research/`: the scripts that fitted the ratings to real draft results.
