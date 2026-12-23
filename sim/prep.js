@@ -13,8 +13,18 @@ const WUSE={swiftswim:'rain',chlorophyll:'sun',sandrush:'sand',slushrush:'snow',
 function pairV(i,j){ const o=BEST[i][j], d=BEST[j][i]; const fast=spe(E[i])>spe(E[j])?1:spe(E[i])===spe(E[j])?.5:0; return sat(o)-sat(d)+.25*(fast-.5)*(o>.3?1:.5); }
 let PV=null; function pvTable(){ if(PV) return PV; PV=E.map((e,i)=>{const r=new Float32Array(N); for(let j=0;j<N;j++) r[j]=pairV(i,j); return r;}); return PV; }
 const SPRE=['heatwave','rockslide','dazzlinggleam','earthquake','hypervoice','blizzard','muddywater','discharge','makeitrain','surf','bleakwindstorm','eruption','waterspout','icywind','snarl'];
+const MV=fs.existsSync(__dirname+'/movevals.json')?JSON.parse(fs.readFileSync(__dirname+'/movevals.json')):{};
+for(const e of E) e.sm=e.pool.filter(m=>dex.moves.get(m).category==='Status'&&m!=='transform');
+const WMV={raindance:'rain',sunnyday:'sun',sandstorm:'sand',snowscape:'snow'};
+// context flags a move's value may depend on
+function ctxOf(e,opp,w,opts){ let ow=0; const ws={}; opp.forEach((j,x)=>{const r=ROLE(E[j]).wea; if(r){ow+=w[x]; ws[r]=1;}}); const os=opp.reduce((a,j,x)=>a+w[x]*(E[j].bs.atk>E[j].bs.spa?1:0),0); return {wx:ow>.12?1:0,ws,phys:os>.5?1:0,slow:e.bs.spe<=65?1:0,mates:(opts&&opts.mates)||[],prank:ROLE(e).prank?1:0,tr:opts&&opts.tr?1:0,tw:opts&&opts.need&&opts.need.tw?1:0}; }
+function ctxKey(m,cx){ if(WMV[m]) return (cx.wx&&!cx.ws[WMV[m]]?'deny':'none')+(cx.mates.some(z=>WUSE[z.ab]===WMV[m]||WUSE[z.ab0]===WMV[m])?'+abuse':''); if(m==='trickroom') return cx.slow?'slow':'fast'; if(cx.prank) return 'prank'; const x=dex.moves.get(m); if(x.status==='brn'||['charm','featherdance','reflect','strengthsap','intimidate'].includes(m)) return cx.phys?'phys':'spec'; if(['lightscreen','eerieimpulse'].includes(m)) return cx.phys?'phys':'spec'; return 'any'; }
+function mvVal(e,m,cx,off){ const k=ctxKey(m,cx); const r=MV[m]; let v=r?(r[k]!==undefined?r[k]:r.all):undefined; const own=MV['@'+e.n]&&MV['@'+e.n][m]; if(v===undefined) v=m==='protect'?.19:.10; if(own!==undefined) v+=own; return v; }
 // base strength prior used for prep decisions
 function base(e){ return e.str!==undefined?e.str:(e.p-6)*.035; }
+const ITEMS=[...legalItem].filter(i=>{const x=dex.items.get(i); return !x.megaStone&&!(x.itemUser&&!x.itemUser.some(u=>E.some(e=>e.base.name===u||e.s.name===u)));});
+for(const e of E) e.abs=[...new Set(Object.values(e.base.abilities).map(a=>dex.abilities.get(a).id))];
+function pickAbility(e,rng,explore){ const v=MV['#'+e.n]||{}; let b=e.ab0,bv=(v[e.ab0]!==undefined?v[e.ab0]:0)+.03; for(const a of e.abs){ const x=v[a]!==undefined?v[a]:-.05; if(x>bv){bv=x;b=a;} } if(explore&&e.abs.length>1&&rng()<explore*.6){ const o=e.abs.filter(a=>a!==b); return [o[Math.floor(rng()*o.length)],b]; } return [b,null]; }
 function pickSet(e,opp,w,rng,used,opts){ // returns {moves,item,evs,nature,ab,val}
   const n=opp.length; const R=ROLE(e); const moves=[]; if(e.n==='Ditto') return {moves:['transform'],item:used.has('choicescarf')?'focussash':'choicescarf',evs:{hp:32,atk:0,def:16,spa:0,spd:18,spe:0},nature:'Bold',ab:'imposter',val:0};
   // physical vs special totals
@@ -29,29 +39,13 @@ function pickSet(e,opp,w,rng,used,opts){ // returns {moves,item,evs,nature,ab,va
   if(e.n==='Palafin'&&has(e,'flipturn')){ const k=e.dm.indexOf('flipturn'); take(k); } if(e.n==='Tatsugiri'){ }
   for(let t=0;t<2;t++){ const [k,g]=nd(); if(k>=0&&g>.0){ take(k); off+=g; } }
   // utility candidates
-  const U=[]; const bulk=(e.bs.hp+75)*(e.bs.def+e.bs.spd+40)/2e4; const oppPhys=opp.reduce((a,j,x)=>a+w[x]*(E[j].bs.atk>E[j].bs.spa?1:0),0);
-  const slow=e.bs.spe<=65; const need=opts.need||{};
-  if(R.fo&&e.dm!==0) U.push(['fakeout',.30]);
-  if(has(e,'followme')) U.push(['followme',.26]); else if(has(e,'ragepowder')) U.push(['ragepowder',.25]);
-  if(R.tw) U.push(['tailwind',(R.prank?.36:e.bs.spe>=95?.27:.16)*(need.tw?1.3:.5)]);
-  if(R.tr) U.push(['trickroom',(slow?.24:.08)*(need.tr?1.6:.25)]);
-  if(has(e,'spore')) U.push(['spore',.34]); else if(has(e,'sleeppowder')) U.push(['sleeppowder',.18]);
-  if(has(e,'thunderwave')) U.push(['thunderwave',R.prank?.2:.08]); if(has(e,'willowisp')) U.push(['willowisp',.05+.14*oppPhys]);
-  if(has(e,'icywind')&&!moves.includes('icywind')) U.push(['icywind',.13]); if(has(e,'electroweb')&&!moves.includes('electroweb')) U.push(['electroweb',.11]);
-  if(has(e,'helpinghand')) U.push(['helpinghand',off<.45?.12:.03]); if(has(e,'partingshot')) U.push(['partingshot',.16]); if(has(e,'snarl')) U.push(['snarl',off<.5?.1:.02]);
-  if(has(e,'auroraveil')&&(R.wea==='snow')) U.push(['auroraveil',.27]); else if(R.prank&&has(e,'reflect')&&has(e,'lightscreen')){ U.push(['reflect',.16]); U.push(['lightscreen',.16]); }
-  if(has(e,'recover')) U.push(['recover',.05+bulk*.10]); else if(has(e,'roost')) U.push(['roost',.04+bulk*.08]); else if(has(e,'slackoff')||has(e,'softboiled')||has(e,'moonlight')||has(e,'synthesis')||has(e,'morningsun')) U.push([['slackoff','softboiled','moonlight','synthesis','morningsun'].find(m=>has(e,m)),.04+bulk*.08]); if(has(e,'lifedew')) U.push(['lifedew',.08]);
-  const boost=main==='Physical'?(has(e,'dragondance')?['dragondance',.13]:has(e,'swordsdance')?['swordsdance',.11]:has(e,'bulkup')?['bulkup',.07]:null):(has(e,'quiverdance')?['quiverdance',.18]:has(e,'nastyplot')?['nastyplot',.12]:has(e,'calmmind')?['calmmind',.09]:has(e,'tailglow')?['tailglow',.14]:null); if(boost) U.push([boost[0],boost[1]*(off>.4?1:.5)]);
-  if(has(e,'shellsmash')) U.push(['shellsmash',.14]); if(has(e,'taunt')&&R.prank) U.push(['taunt',.12]); if(has(e,'encore')&&R.prank) U.push(['encore',.12]); if(has(e,'bellydrum')) U.push(['bellydrum',.04]);
-  // weather / terrain disruption and other tech picks, valued against this specific opponent
-  { const WM={raindance:'rain',sunnyday:'sun',sandstorm:'sand',snowscape:'snow'}; const oppW={}; opp.forEach((j,x)=>{ const rw=ROLE(E[j]).wea; if(rw) oppW[rw]=(oppW[rw]||0)+w[x]; }); const ow=Object.keys(oppW); const dis=ow.reduce((a,k)=>a+oppW[k],0); if(dis>0) for(const m in WM) if(has(e,m)&&!oppW[WM[m]]) U.push([m,Math.min(.24,.03+.55*dis)+(opts.mates&&opts.mates.some(z=>WUSE[z.ab]===WM[m]||WUSE[z.ab0]===WM[m])?.08:0)]);
-    if(has(e,'wideguard')){ const sp=opp.reduce((a,j,x)=>a+w[x]*(E[j].dm.some((mm,k)=>SPRE.includes(mm)&&E[j].mat[k]&&E[j].mat[k][e.i]>.35)?1:0),0); U.push(['wideguard',.02+.18*sp]); }
-    if(has(e,'charm')) U.push(['charm',off<.35?.03+.08*oppPhys:.01]); if(has(e,'featherdance')) U.push(['featherdance',off<.4?.04+.08*oppPhys:.01]); if(has(e,'eerieimpulse')) U.push(['eerieimpulse',off<.4?.03+.08*(1-oppPhys):.01]); if(has(e,'coaching')) U.push(['coaching',off<.45?.12:.04]); if(has(e,'decorate')) U.push(['decorate',off<.45?.16:.05]);
-    if(has(e,'yawn')) U.push(['yawn',.11]); if(has(e,'hypnosis')) U.push(['hypnosis',.11]); if(has(e,'glare')) U.push(['glare',.16]); if(has(e,'stunspore')) U.push(['stunspore',R.prank?.15:.07]); if(has(e,'nuzzle')&&!moves.includes('nuzzle')) U.push(['nuzzle',.13]); if(has(e,'leechseed')) U.push(['leechseed',.03+bulk*.04]); if(has(e,'disable')) U.push(['disable',.06]); if(has(e,'encore')&&!R.prank) U.push(['encore',.07]); if(has(e,'taunt')&&!R.prank) U.push(['taunt',.05]); if(has(e,'perishsong')&&(e.ab==='shadowtag')) U.push(['perishsong',.25]); if(has(e,'strengthsap')) U.push(['strengthsap',.08+.08*oppPhys]); if(has(e,'healpulse')) U.push(['healpulse',.07]); if(has(e,'shedtail')) U.push(['shedtail',.2]); if(has(e,'revivalblessing')) U.push(['revivalblessing',.22]); if(has(e,'quickguard')) U.push(['quickguard',.03]); if(has(e,'haze')) U.push(['haze',.03]); if(has(e,'kingsshield')) U.push(['kingsshield',.2]); if(has(e,'banefulbunker')) U.push(['banefulbunker',.2]); if(has(e,'spikyshield')) U.push(['spikyshield',.2]); }
-  if(has(e,'protect')) U.push(['protect',e.bs.spe>=120||bulk<1?.17:.19]);
+  const U=[]; const bulk=(e.bs.hp+75)*(e.bs.def+e.bs.spd+40)/2e4; const oppPhys=opp.reduce((a,j,x)=>a+w[x]*(E[j].bs.atk>E[j].bs.spa?1:0),0); const slow=e.bs.spe<=65; const need=opts.need||{};
+  // EVERY legal status move competes for a slot. Its value is learned from randomised simulations (movevals.json), by context; no hand-picked list.
+  const cx=ctxOf(e,opp,w,opts); for(const m of e.sm){ U.push([m,mvVal(e,m,cx,off)]); }
   U.forEach(u=>u[1]*=(1+.25*(rng()-.5))); U.sort((a,b)=>b[1]-a[1]);
   let uv=0, ui=0; while(moves.length<4){ const [k,g]=nd(); const u=U[ui]; const g2=g*(moves.length>=3?1:1.1); if(u&&(u[1]>g2||k<0)){ const PT=['protect','kingsshield','banefulbunker','spikyshield','detect']; if(!moves.includes(u[0])&&!(PT.includes(u[0])&&moves.some(z=>PT.includes(z)))){ moves.push(u[0]); uv+=u[1]*(u[0]==='protect'?.5:1);} ui++; } else if(k>=0){ take(k); off+=g; } else break; }
   if(!moves.length) moves.push(e.pool[0]);
+  let rnd=null; if(opts.explore&&rng()<opts.explore){ const c=e.pool.filter(m=>!moves.includes(m)); if(c.length){ rnd=c[Math.floor(rng()*c.length)]; if(moves.length<4) moves.push(rnd); else { const out=moves[3-Math.floor(rng()*2)]; moves[moves.indexOf(out)]=rnd; rnd=rnd+'<'+out; } } }
   const status=moves.some(m=>dex.moves.get(m).category==='Status'), prot=moves.includes('protect'), nstat=moves.filter(m=>dex.moves.get(m).category==='Status').length;
   // defence
   let def=0, sfast=0; for(let x=0;x<n;x++){ def+=w[x]*sat(BEST[opp[x]][e.i]*.95); sfast+=w[x]*(spe(e)>spe(E[opp[x]])?1:0); }
@@ -60,18 +54,20 @@ function pickSet(e,opp,w,rng,used,opts){ // returns {moves,item,evs,nature,ab,va
     if(!status&&nstat===0){ add('assaultvest',.16+bulk*.03); add(main==='Physical'?'choiceband':'choicespecs',.12+.1*off); if(e.bs.spe>=60) add('choicescarf',.10+.18*Math.max(0,.75-sfast)*off*1.6); }
     add('focussash',frail?.17:.06); add('sitrusberry',.08+bulk*.05); add('lifeorb',off*.21); add('leftovers',.05+bulk*.025); 
     const main1=dex.moves.get(moves[0]).type; const TI={Fire:'charcoal',Water:'mysticwater',Grass:'miracleseed',Electric:'magnet',Ice:'nevermeltice',Fighting:'blackbelt',Poison:'poisonbarb',Ground:'softsand',Flying:'sharpbeak',Psychic:'twistedspoon',Bug:'silverpowder',Rock:'hardstone',Ghost:'spelltag',Dragon:'dragonfang',Dark:'blackglasses',Steel:'metalcoat',Fairy:'fairyfeather',Normal:'silkscarf'}; add(TI[main1],off*.15); add('expertbelt',off*.12); if(e.n==='Pikachu') add('lightball',.5); if(moves.includes('auroraveil')||moves.includes('reflect')) add('lightclay',.2); add('rockyhelmet',.03+bulk*.02); add('widelens',.05); add('whiteherb',.04); add('lumberry',.05); if(e.ab==='unburden'||e.ab0==='unburden') { add('whiteherb',.16); if(opts.grassy) add('grassyseed',.22); if(opts.psy) add('psychicseed',.2);} if(e.ab0==='guts'||e.ab0==='toxicboost') add(e.ab0==='guts'?'flameorb':'toxicorb',.2);
-    it.sort((a,b)=>b[1]-a[1]); }
-  const item=e.stone||(it[0]&&it[0][0])||''; 
+    for(const id of ITEMS) if(!it.some(z=>z[0]===id)) add(id,(MV['%items']&&MV['%items'][id])||0.02);
+    const lv=MV['%items']||{}, own=MV['%'+e.n]||{}; for(const z of it) z[1]+=(lv[z[0]]!==undefined&&lv['~n']?lv[z[0]]*.5:0)+(own[z[0]]||0); it.sort((a,b)=>b[1]-a[1]); }
+  let rit=null; if(!e.stone&&opts.explore&&rng()<opts.explore*.5){ const c=ITEMS.filter(i=>!used.has(i)); rit=c[Math.floor(rng()*c.length)]; }
+  const item=e.stone||rit||(it[0]&&it[0][0])||''; const [ab1,abDef]=pickAbility(e,rng,opts.explore); 
   const st=main==='Physical'?'atk':'spa', fastRole=(e.bs.spe>=70&&!opts.tr)||item==='choicescarf'; const mixed=moves.some(m=>dex.moves.get(m).category==='Physical')&&moves.some(m=>dex.moves.get(m).category==='Special');
   let evs={hp:0,atk:0,def:0,spa:0,spd:0,spe:0}, nature; const support=off<.33||nstat>=3;
   if(support){ evs.hp=32; evs[oppPhys>.5?'def':'spd']=22; evs[oppPhys>.5?'spd':'def']=12; nature=oppPhys>.5?'Bold':'Calm'; if(main==='Physical') nature=oppPhys>.5?'Impish':'Careful'; }
   else if(fastRole){ evs[st]=32; evs.spe=32; evs.hp=2; const speedNat=e.bs.spe>=85&&rng()<.6; nature=mixed?(speedNat?(st==='atk'?'Naive':'Hasty'):(st==='atk'?'Naughty':'Mild')):(speedNat?(st==='atk'?'Jolly':'Timid'):(st==='atk'?'Adamant':'Modest')); }
   else { evs[st]=32; evs.hp=32; evs[oppPhys>.5?'def':'spd']=2; nature=opts.tr&&e.bs.spe<=65?(st==='atk'?'Brave':'Quiet'):(st==='atk'?'Adamant':'Modest'); if(mixed&&nature==='Adamant') nature='Naughty'; if(mixed&&nature==='Modest') nature='Mild'; }
-  return {moves,item,evs,nature,ab:e.ab0,val:off-.85*def+uv*.9+.18*sfast,off,def,uv,sfast}; }
+  return {rnd,cx:rnd?ctxKey(rnd.split('<')[0],cx):null,moves,item,evs,nature,ab:ab1,rab:abDef?ab1+'<'+abDef:null,rit:rit?rit+'<'+((it[0]&&it[0][0])||''):null,val:off-.85*def+uv*.9+.18*sfast,off,def,uv,sfast}; }
 function weights(opp){ let s=0; const w=opp.map(j=>{const v=Math.exp(3.0*base(E[j])); s+=v; return v;}); return w.map(x=>x/s); }
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
 // choose 6
-function prepTeam(roster,opp,rng,noise=.12,force=-1){
+function prepTeam(roster,opp,rng,noise=.12,force=-1,explore=0){
   const w=weights(opp); const sc=roster.map(i=>{ const e=E[i]; const s=pickSet(e,opp,w,rng,new Set(),{need:{tw:1,tr:1}}); return {i,e,v:s.val+1.0*base(e)+noise*(rng()+rng()-1)*2+(i===force?9:0)}; }).sort((a,b)=>b.v-a.v);
   const six=[]; const nums=new Set(); let megas=0; const R={}; const pool=sc.slice();
   while(six.length<6&&pool.length){ let bi=-1,bv=-1e9; pool.forEach((x,k)=>{ if(nums.has(x.e.num)) return; let v=x.v; const r=ROLE(x.e); if(x.e.mega){ if(megas>=2) return; if(megas===1) v-=.22; if(megas===0) v+=.10; }
@@ -81,7 +77,7 @@ function prepTeam(roster,opp,rng,noise=.12,force=-1){
     if(bi<0) break; const x=pool.splice(bi,1)[0]; six.push(x); nums.add(x.e.num); if(x.e.mega) megas++; const r=ROLE(x.e); if(r.fo) R.fo=1; if(r.tw||r.tr||r.icy) R.sc=1; if(r.redir) R.redir=1; if(r.intim) R.intim=1; }
   // speed plan
   const avgS=six.reduce((a,x)=>a+x.e.bs.spe,0)/six.length, oS=opp.reduce((a,j,k)=>a+w[k]*E[j].bs.spe,0); const canTR=six.some(x=>ROLE(x.e).tr), canTW=six.some(x=>ROLE(x.e).tw); const tr=canTR&&avgS<oS-12&&six.filter(x=>x.e.bs.spe<=65).length>=3;
-  const opt={mates:six.map(x=>x.e),need:{tw:canTW&&!tr,tr:tr?1:0},tr,grassy:six.some(x=>x.e.ab==='grassysurge'),psy:six.some(x=>x.e.ab==='psychicsurge')};
+  const opt={explore,mates:six.map(x=>x.e),need:{tw:canTW&&!tr,tr:tr?1:0},tr,grassy:six.some(x=>x.e.ab==='grassysurge'),psy:six.some(x=>x.e.ab==='psychicsurge')};
   const used=new Set(six.filter(x=>x.e.stone).map(x=>x.e.stone)); six.sort((a,b)=>b.v-a.v);
   for(const x of six){ x.set=pickSet(x.e,opp,w,rng,used,opt); if(x.set.item) used.add(x.set.item); }
   return six; }
