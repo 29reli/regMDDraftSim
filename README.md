@@ -38,7 +38,7 @@ The simulated coaches copy real ones. `research/draft_behaviour.py` and `calib_d
 | Round-1 picks, Reg M-B leagues (correlation) | 0.19 | 0.82 |
 | Ownership among the 336 coaches, 10+ points (correlation) | 0.51 | 0.83 |
 
-No public Reg M-D draft with pick order was found, so Pokémon new to M-D are assumed to go about when others at their price do, adjusted for tournament usage. Tournament win rates are not used in the ratings: they added nothing reliable to predicting real draft-league results.
+No public Reg M-D draft with pick order was found, so Pokémon new to M-D are assumed to go about when others at their price do, adjusted for tournament usage. Tournament win rates and the general simulation score are not used in the ratings, because neither helped predict real draft-league results (`research/check_ratings.py`). Specific matchups from the simulations did help, so those are used.
 
 ## Notes
 - The league sheet lists Meganium twice, at 12 and 1. The 12-point entry is Mega Meganium.

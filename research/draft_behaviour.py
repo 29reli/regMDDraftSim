@@ -23,7 +23,10 @@ w3=LA+11*wB*lb+3; r0=(LA*rA+11*wB*rB*lb+3*usual)/w3; wC=np.maximum(0,1-r0)*kp*.9
 # newcomers: usual rate for the price, moved by tournament usage as far as usage moved everything else
 use=np.array([sum(e['wrc']) if e['wrc'] else 0 for e in E]); x=np.log(use+30); X=np.c_[np.ones(N),p,p*p]; rx=x-X@np.linalg.lstsq(X[o],x[o],rcond=None)[0]; lg=lambda v:np.log(np.clip(v,.02,.98)/(1-np.clip(v,.02,.98))); s=o&(p>=6)
 y=lg(rate)-lg(usual); beta=(rx[s]*y[s]).sum()/(rx[s]**2).sum(); rate=np.clip(np.where(nw,1/(1+np.exp(-(lg(usual)+beta*np.clip(rx,-2,2)))),rate),.004,.985)
-pop=np.array([e['pop'] for e in E]); pop=np.where(nw,np.polyfit(rx[s],pop[s],1)[0]*np.clip(rx,-2,2),pop)
+# popularity in the ratings is 'drafted more often than its price suggests'. The newcomers were in that average with a draft rate of 0, which set the bar too low
+# for everyone else at their prices, so they get the same head start (gap) before their own usage counts
+RA=counts(json.load(open('drafts_mc.json'))).sum(1)/20; gap=np.polyval(np.polyfit(p[o],RA[o],3),p)-np.polyval(np.polyfit(p,RA,3),p); pl=RA-np.polyval(np.polyfit(p[o],RA[o],3),p)
+pop=np.array([e['pop'] for e in E]); pop=np.where(nw,np.polyfit(rx[s],pl[s],1)[0]*np.clip(rx,-2,2)+gap,pop)
 # when it goes, given that it is drafted: its own real rounds, shrunk towards others at its price
 c=cA+wB*cB; base=np.array([(ker(q,.8)[:,None]*c[o]).sum(0) for q in p]); base/=base.sum(1,keepdims=True); share=(c+3*base)/(c.sum(1,keepdims=True)+3)
 bp=np.array([(ker(max(q,1),.8)[:,None]*c[o]).sum(0)/ker(max(q,1),.8).sum()/LA for q in range(26)])
