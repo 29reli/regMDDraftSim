@@ -81,7 +81,8 @@ function prepTeam(roster,opp,rng,noise=.12,force=-1,explore=0){
   const used=new Set(six.filter(x=>x.e.stone).map(x=>x.e.stone)); six.sort((a,b)=>b.v-a.v);
   for(const x of six){ x.set=pickSet(x.e,opp,w,rng,used,opt); if(x.set.item) used.add(x.set.item); }
   return six; }
-function toPS(six){ return six.map(x=>({name:'m'+x.i,species:x.e.base.name,item:x.set.item,ability:x.set.ab,moves:x.set.moves,nature:x.set.nature,evs:x.set.evs,ivs:{hp:31,atk:31,def:31,spa:31,spd:31,spe:31},level:50,gender:x.e.base.gender||''})); }
+// Battle Bond only works on the Greninja-Bond form, which Showdown picks for you when the ability is chosen
+function toPS(six){ return six.map(x=>({name:'m'+x.i,species:x.set.ab==='battlebond'&&x.e.base.name==='Greninja'&&!process.env.INERT?'Greninja-Bond':x.e.base.name,item:x.set.item,ability:x.set.ab,moves:x.set.moves,nature:x.set.nature,evs:x.set.evs,ivs:{hp:31,atk:31,def:31,spa:31,spd:31,spe:31},level:50,gender:x.e.base.gender||''})); }
 // choose 4 of 6 + leads, given the opponent's revealed 6
 function choose4(six,oppSix,rng,noise=.10,force=-1){
   const opp=oppSix.map(x=>x.i), w=weights(opp); const PVt=pvTable(); const val=six.map(x=>{ let v=0; opp.forEach((j,k)=>v+=w[k]*(x.set.moves[0]==='transform'?0:PVt[x.i][j])); return v*.6+x.set.val*.5+base(x.e)+noise*(rng()-.5)*2+(x.i===force?9:0); });

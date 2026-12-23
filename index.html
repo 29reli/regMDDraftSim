@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reg M-D Draft Calculator</title>
 <meta name="description" content="Live pick recommendations for a Pokémon Champions Regulation M-D draft league.">
-<link rel="stylesheet" href="app.css?v=20261223n">
+<link rel="stylesheet" href="app.css?v=20261223p">
 </head>
 <body>
 <header>
@@ -13,27 +13,28 @@
   <div class="nav" role="tablist" aria-label="Sections">
     <button role="tab" id="tab-board" aria-controls="view-board" aria-selected="true">Point Board</button><button role="tab" id="tab-teams" aria-controls="view-teams" aria-selected="false">Rosters</button><button role="tab" id="tab-prep" aria-controls="view-prep" aria-selected="false">Weekly Prep</button>
   </div>
-  <div class="tools"><button type="button" class="btn" id="btnSetup">League setup</button> <button type="button" class="btn" id="btnUndo">Undo</button> <button type="button" class="btn" id="btnShare">Copy draft link</button></div>
+  <div class="tools"><button type="button" class="btn plain" id="btnSetup">League setup</button> <button type="button" class="btn plain" id="btnUndo">Undo</button> <button type="button" class="btn plain" id="btnShare">Copy draft link</button></div>
 </header>
-<div class="wrapper">
+<main class="wrapper">
   <p id="leagueLine"></p>
-  <div id="timeline" class="timeline" aria-label="Pick order"></div>
-  <main class="room">
-    <aside class="desk" id="desk">
-      <fieldset id="clock" class="clock" aria-live="polite"></fieldset>
+  <div id="timeline" class="timeline" role="region" aria-label="Pick order" tabindex="0"></div>
+  <div class="room">
+    <div class="desk" id="desk">
+      <section id="clock" class="box" aria-label="Current pick"></section>
       <div id="advice"></div>
-    </aside>
+    </div>
     <section class="stage">
       <div id="view-board" role="tabpanel" aria-labelledby="tab-board"></div>
       <div id="view-teams" role="tabpanel" aria-labelledby="tab-teams" hidden></div>
       <div id="view-prep" role="tabpanel" aria-labelledby="tab-prep" hidden></div>
     </section>
-  </main>
-</div>
-<dialog id="setup"></dialog>
-<dialog id="card"></dialog>
+  </div>
+</main>
+<dialog id="setup" aria-label="League setup"></dialog>
+<dialog id="card" aria-label="Pokémon details"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="engine.js?v=20261223n"></script>
-<script src="app.js?v=20261223n"></script>
+<div id="say" class="sr" role="status" aria-live="polite"></div>
+<script src="engine.js?v=20261223p"></script>
+<script src="app.js?v=20261223p"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /* Runs draft simulations off the main thread. */
-importScripts('engine.js?v=20261223n');
+importScripts('engine.js?v=20261223p');
 let D = null, model = null, key = '';
 onmessage = (ev) => {
   const m = ev.data;

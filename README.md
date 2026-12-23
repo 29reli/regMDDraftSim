@@ -15,6 +15,7 @@ It is a static site with no build step.
 
 Picks are saved in your browser. "Copy draft link" makes a link that restores the draft anywhere.
 Use "Edit point values" on the board to move Pokémon between prices.
+The board shows sprites only. Point at one, move to it with the arrow keys, or search, and its name appears. "Show names" keeps every name on.
 
 ## How it works
 - `model.json`: a rating for all 365 board entries, a 365 x 365 matchup table and team-synergy weights.
@@ -55,7 +56,10 @@ The gap between the first two is 3.9 points, give or take 1.8.
 
 **Direct matchups.** About 140,000 extra 2v2 battles between single Pokémon (`sim/duel.js`) did not predict real games, so they are not used. The damage comparison between the two rosters did.
 
+**Accessibility.** `research/check_a11y.py` checks 17 views on a desktop, a phone and at 200% zoom against the WCAG 2.2 A and AA rules that can be tested automatically. The lowest text contrast is 4.85 to 1 (the rule is 4.5) and no text is smaller than 14px.
+
 ## Notes
+- Greninja is rated with its best legal ability. In paired battles Protean won 55.6%, Battle Bond 53.6% and Torrent 51.7%.
 - The league sheet lists Meganium twice, at 12 and 1. The 12-point entry is Mega Meganium.
 - Percentages assume equally skilled players. Treat gaps under about 1 point as a tie.
 
