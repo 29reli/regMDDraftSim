@@ -9,7 +9,7 @@ const TYPE = { Normal: '#8a8a78', Fire: '#d9612b', Water: '#3f78d6', Grass: '#4b
 const PAL = ['#8b45f0', '#0e8a7d', '#c4541a', '#2b6fd6', '#c0286f', '#6f7a10', '#8a5a2b', '#5b6578', '#a3362f', '#2e7d3c', '#0f7f9f', '#a06a00', '#9c3fa8', '#46568f'];
 const MAXC = 14, FIRST = ['Froslass-Mega', 'Gengar-Mega', 'Staraptor-Mega', 'Charizard-Mega-Y', 'Dragonite-Mega']; // round-1 targets, in order; then the other Megas
 let model;
-try { model = await fetch('model.json?v=20261223g').then((r) => { if (!r.ok) throw new Error('model.json ' + r.status); return r.json(); }); } catch (e) { $('#clock').innerHTML = '<h1>The draft data did not load</h1><p>Reload the page. If it keeps happening, check that model.json is next to index.html.</p>'; return; }
+try { model = await fetch('model.json?v=20261223h').then((r) => { if (!r.ok) throw new Error('model.json ' + r.status); return r.json(); }); } catch (e) { $('#clock').innerHTML = '<h1>The draft data did not load</h1><p>Reload the page. If it keeps happening, check that model.json is next to index.html.</p>'; return; }
 const E = model.entries, N = E.length, ix = Object.fromEntries(E.map((e, i) => [e.n, i]));
 
 // ---------- state ----------
@@ -33,7 +33,7 @@ const over = () => S.turn >= S.order.length; const cur = () => over() ? -1 : S.o
 // ---------- workers ----------
 const NW = Math.max(2, Math.min(12, (navigator.hardwareConcurrency || 4) - 2)), DEPTH = NW >= 8 ? 5 : NW >= 4 ? 2 : 1; const pool = []; let queue = [], job = 0, msgId = 0; const waiting = {};
 function pump() { for (const w of pool) if (!w.busy && queue.length) { const q = queue.shift(); if (q.m.job !== job) { q.res(null); pump(); return; } w.busy = q; w.w.postMessage(q.m); } }
-for (let i = 0; i < NW; i++) { const w = { w: new Worker('worker.js?v=20261223g'), busy: true }; w.w.onmessage = (ev) => { if (ev.data.type === 'ready') { w.busy = null; pump(); return; } const q = w.busy; w.busy = null; if (q) q.res(ev.data.job === job ? ev.data.out : null); pump(); }; w.w.onerror = () => { const q = w.busy; w.busy = null; if (q && q.res) q.res(null); }; w.w.postMessage({ type: 'init', model, prices: st.prices, key: pkey() }); pool.push(w); }
+for (let i = 0; i < NW; i++) { const w = { w: new Worker('worker.js?v=20261223h'), busy: true }; w.w.onmessage = (ev) => { if (ev.data.type === 'ready') { w.busy = null; pump(); return; } const q = w.busy; w.busy = null; if (q) q.res(ev.data.job === job ? ev.data.out : null); pump(); }; w.w.onerror = () => { const q = w.busy; w.busy = null; if (q && q.res) q.res(null); }; w.w.postMessage({ type: 'init', model, prices: st.prices, key: pkey() }); pool.push(w); }
 const run = (m) => new Promise((res) => { queue.push({ m: Object.assign({ id: ++msgId, job, cfg: cfg(), prices: st.prices, key: pkey() }, m), res }); pump(); });
 const mergeAcc = (a, b) => { for (const c in b) { const x = a[c] || (a[c] = { n: 0, s: 0, ss: 0, sh: {}, a: 0, k: 0 }), y = b[c]; x.n += y.n; x.s += y.s; x.ss += y.ss; x.a += y.a || 0; x.k += y.k || 0; for (const h in y.sh) { const z = x.sh[h] || (x.sh[h] = [0, 0]); z[0] += y.sh[h][0]; z[1] += y.sh[h][1]; } } };
 const cancel = () => { job++; queue.forEach((q) => q.res(null)); queue = []; };
