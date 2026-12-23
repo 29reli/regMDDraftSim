@@ -38,7 +38,22 @@ The simulated coaches copy real ones. `research/draft_behaviour.py` and `calib_d
 | Round-1 picks, Reg M-B leagues (correlation) | 0.19 | 0.82 |
 | Ownership among the 336 coaches, 10+ points (correlation) | 0.51 | 0.83 |
 
-No public Reg M-D draft with pick order was found, so Pokémon new to M-D are assumed to go about when others at their price do, adjusted for tournament usage. Tournament win rates and the general simulation score are not used in the ratings, because neither helped predict real draft-league results (`research/check_ratings.py`). Specific matchups from the simulations did help, so those are used.
+No public Reg M-D draft with pick order was found, so Pokémon new to M-D are assumed to go about when others at their price do, adjusted for tournament usage. Tournament win rates are not used in the ratings: they added nothing reliable to predicting real draft-league results.
+
+## Checks
+**Win percentages.** The evaluator was scored on 4,621 real draft-league games. When it was most confident (top quarter), it gave the favorite 58.9% and the favorite won 58.9%. Player skill still decides most games.
+
+**Drafting.** 75 simulated drafts, 6 to 14 coaches, with the tested coach on 75 points and everyone else on 100. The rosters then played about 2,800 battles per method (`sim/strat3.js`, `sim/stratbattle.js`):
+
+| How the 75-point coach drafted | Battles won |
+|---|---|
+| Whole-draft search (what the site does) | 55.8% |
+| Two picks ahead | 51.9% |
+| Like a typical drafter | 40.1% |
+
+The gap between the first two is 3.9 points, give or take 1.8.
+
+**Direct matchups.** About 140,000 extra 2v2 battles between single Pokémon (`sim/duel.js`) did not predict real games, so they are not used. The damage comparison between the two rosters did.
 
 ## Notes
 - The league sheet lists Meganium twice, at 12 and 1. The 12-point entry is Mega Meganium.
