@@ -32,6 +32,8 @@ function create(model, opts) {
     const mu = (sa + sb + sc + sd) / 4; v += w.avgspeed * (mu - 80) / 30 + w.speedspread * Math.sqrt(((sa - mu) ** 2 + (sb - mu) ** 2 + (sc - mu) ** 2 + (sd - mu) ** 2) / 4) / 30 + w.bulk * (bulk[a] + bulk[b] + bulk[c] + bulk[d]) / 4;
     return v;
   }
+  // SOFT: how sharply coaches bring their best 4. SCALE: brings the odds in line with 4,621 real draft-league games.
+  const SOFT = 5, SCALE = .8;
   const MAX = 14; const uA = new Float64Array(MAX), uB = new Float64Array(MAX), wA = new Float64Array(MAX), wB = new Float64Array(MAX), tA = new Float64Array(MAX), tB = new Float64Array(MAX), oA = new Int32Array(MAX), oB = new Int32Array(MAX);
   // pick the 6 to register (distinct species) by usefulness u, then softly choose the 4 to bring; writes bring weights, returns synergy value
   function bring(R, n, u, wt, ord) {
@@ -40,7 +42,7 @@ function create(model, opts) {
     for (let i = 0; i < n; i++) wt[i] = 0; if (s < 4) { for (let i = 0; i < s; i++) wt[six[i]] = 1; return -0.6 * (4 - s); }
     let zmax = -1e9, c = 0; const zs = bring.zs, ps = bring.ps, C = bring.C;
     for (let a = 0; a < s; a++) for (let b = a + 1; b < s; b++) for (let d = b + 1; d < s; d++) for (let e = d + 1; e < s; e++) { const p = phi(R[six[a]], R[six[b]], R[six[d]], R[six[e]]); const z = u[six[a]] + u[six[b]] + u[six[d]] + u[six[e]] + p; zs[c] = z; ps[c] = p; C[c * 4] = six[a]; C[c * 4 + 1] = six[b]; C[c * 4 + 2] = six[d]; C[c * 4 + 3] = six[e]; if (z > zmax) zmax = z; c++; }
-    let tot = 0, ph = 0; for (let x = 0; x < c; x++) { const q = Math.exp((zs[x] - zmax) * 14); zs[x] = q; tot += q; } for (let x = 0; x < c; x++) { const q = zs[x] / tot; ph += q * ps[x]; wt[C[x * 4]] += q; wt[C[x * 4 + 1]] += q; wt[C[x * 4 + 2]] += q; wt[C[x * 4 + 3]] += q; }
+    let tot = 0, ph = 0; for (let x = 0; x < c; x++) { const q = Math.exp((zs[x] - zmax) * SOFT); zs[x] = q; tot += q; } for (let x = 0; x < c; x++) { const q = zs[x] / tot; ph += q * ps[x]; wt[C[x * 4]] += q; wt[C[x * 4 + 1]] += q; wt[C[x * 4 + 2]] += q; wt[C[x * 4 + 3]] += q; }
     if (s < 6) ph -= .25 * (6 - s); return ph;
   }
   bring.six = new Int32Array(6); bring.zs = new Float64Array(15); bring.ps = new Float64Array(15); bring.C = new Int32Array(60);
@@ -53,7 +55,7 @@ function create(model, opts) {
       for (let j = 0; j < nB; j++) { let s = 0; const r = B[j] * N; for (let i = 0; i < nA; i++) s += wA[i] * KS[r + A[i]]; uB[j] = T[B[j]] + s * Q; }
       const g = it === 1 ? .7 : .4; const qa = bring(A, nA, uA, tA, oA), qb = bring(B, nB, uB, tB, oB); pa += g * (qa - pa); pb += g * (qb - pb); for (let i = 0; i < nA; i++) wA[i] += g * (tA[i] - wA[i]); for (let j = 0; j < nB; j++) wB[j] += g * (tB[j] - wB[j]);
     }
-    let z = pa - pb; for (let i = 0; i < nA; i++) { const r = A[i] * N; let s = 0; for (let j = 0; j < nB; j++) s += wB[j] * KS[r + B[j]]; z += wA[i] * (T[A[i]] + s * Q); } for (let j = 0; j < nB; j++) z -= wB[j] * T[B[j]];
+    let z = pa - pb; for (let i = 0; i < nA; i++) { const r = A[i] * N; let s = 0; for (let j = 0; j < nB; j++) s += wB[j] * KS[r + B[j]]; z += wA[i] * (T[A[i]] + s * Q); } for (let j = 0; j < nB; j++) z -= wB[j] * T[B[j]]; z *= SCALE;
     if (out) { out.wA = Array.from(wA.subarray(0, nA)); out.wB = Array.from(wB.subarray(0, nB)); } return z;
   }
   const sig = (z) => 1 / (1 + Math.exp(-z)), bo3 = (p) => p * p * (3 - 2 * p);
